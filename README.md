@@ -1,5 +1,7 @@
 # arcadia-editions-architecture
 
+[![Discord](https://img.shields.io/discord/1290695715286421559?label=Discord&logo=discord&logoColor=white)](https://discord.gg/TWyXEeV2Ae)
+
 The architecture world model for Arcadia Editions: the master manifest, cross-domain business flows, and architecture decision records.
 
 This repository holds `zenwave-architecture.yml`, the single index of every domain, subdomain, service, and contract in the platform, plus the content that doesn't belong to any one service repository because it spans multiple bounded contexts or describes the architecture itself.
