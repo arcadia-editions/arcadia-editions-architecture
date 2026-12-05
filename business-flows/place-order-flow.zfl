@@ -4,34 +4,34 @@ config {
 
 systems {
 
-    @zdl("../../orders-checkout-api/domain-model.zdl")
+    @zdl("../../arcadia-editions-modulith-api/orders-checkout-domain-model.zdl")
     OrdersCheckout {
         service OrdersCheckoutService {
             commands: startOrderCheckout, confirmOrder, cancelOrder
         }
     }
-    @zdl("../../catalog-inventory-api/domain-model.zdl")
+    @zdl("../../arcadia-editions-modulith-api/catalog-inventory-domain-model.zdl")
     CatalogInventory {
         service InventoryService for (StockReservation) {
             commands: reserveStock, confirmStockReservation, releaseStock, expireReservation
         }
     }
 
-    @zdl("../../payments-processing-api/domain-model.zdl")
+    @zdl("../../arcadia-editions-modulith-api/payments-processing-domain-model.zdl")
     PaymentsProcessing {
         service PaymentsProcessingService {
             commands: authorizePayment, reauthorizePayment, retryPayment, capturePayment, voidPayment, getPaymentStatus
         }
     }
 
-    @zdl("../../fulfillment-shipping-api/domain-model.zdl")
+    @zdl("../../arcadia-editions-modulith-api/fulfillment-shipping-domain-model.zdl")
     FulfillmentShipping {
         service FulfillmentShippingService {
             commands: scheduleFulfillment, recordPaymentCaptured, cancelFulfillment
         }
     }
 
-    @zdl("../../notifications-consumer-api/domain-model.zdl")
+    @zdl("../../arcadia-editions-modulith-api/notifications-consumer-domain-model.zdl")
     NotificationsConsumer {
         service NotificationsConsumerService {
             commands: sendOrderConfirmation, sendStockUnavailableNotification, sendOrderCancelledNotification
@@ -68,6 +68,36 @@ systems {
  * already in a target state of that command.
  */
 flow PlaceOrderFlow {
+
+    view PlaceOrderView by Order.orderId {
+        Order
+        StockReservation[].orderId
+        Payment.orderId
+        Fulfillment.orderId
+    }
+
+    rules (PlaceOrderView) {
+        @invariant neverChargedAndCancelled "An order is never both CANCELLED and with a CAPTURED Payment"
+        @invariant confirmedHoldsStock "A CONFIRMED Order has every StockReservation line CONFIRMED"
+        @invariant cancelledReleasesStock "A CANCELLED Order has every StockReservation line RELEASED and no READY_TO_SHIP Fulfillment"
+        @invariant noShipWithoutCapture "A Fulfillment is READY_TO_SHIP only if the Payment is CAPTURED"
+        @invariant noCaptureWithoutFulfillment "A Payment is CAPTURED only if the Order is CONFIRMED and has a Fulfillment"
+        @invariant noOrderWithoutStock "When stock is unavailable there is neither an Order nor a Payment"
+        @invariant amountsMatch "Payment.amount and currency equal Order.totalAmount and currency"
+        @invariant contentsMatch "Fulfillment.items and shippingAddress equal those of the Order"
+    }
+
+    rules {
+        stockBeforePayment "Stock is reserved before any payment is attempted: inventory is the binding constraint of a drop"
+        authorizeThenCapture "Funds are held at checkout and captured only once fulfillment is scheduled"
+        voidNotRefund "If the order fails after authorization and before capture, the hold is voided: no charge ever appears on the statement"
+        reservationExpiry "Stock reserved for an order with no payment started after 10 minutes goes back to the pool and the order is cancelled"
+        paymentOwnsEnd "Once payment has started, payment decides the end: at most 3 attempts of 30 seconds, 5 and 15 seconds apart"
+        singleOutcome "Every order ends in exactly one outcome: completed, stockGone, orderCancelled or notificationFailed"
+        customerToldOnce "The customer is told the outcome of the order exactly once, and the confirmation only after capture"
+        cancelOnce "An order is cancelled at most once, however many paths lead to the release of its stock"
+        idempotentSteps "Every step is a no-op, with no event, when its aggregate is already in a target state of that command"
+    }
 
     /**
      * The customer submits their intent to purchase. This is the command that
@@ -266,24 +296,12 @@ flow PlaceOrderFlow {
     }
 
     /**
-     * Ten minutes after the order is created, the Scheduler asks payments whether
-     * payment has started. If nothing has started (the checkout stalled before
-     * payment), the reservation is released. If payment has started, even with a
-     * first call still in flight, payment owns the end and the timer does nothing.
-     */
-    @actor(Scheduler)
-    @time("10 minutes after OrderCreated")
-    start ReservationExpired {
-        orderId String
-    }
-
-    /**
      * Releases the RESERVED lines (RESERVATION_EXPIRED) only on NoPaymentResult.
      * PaymentStartedResult is not handled: the step ends and payment owns the end.
      * No-op, no event, when no line is RESERVED (late fire).
      */
     @compensates(reserveStock)
-    when ReservationExpired do expireReservation {
+    timer after OrderCreated "10 minutes" do expireReservation {
         service CatalogInventory.InventoryService
         call getPaymentStatus
         @outcome(expired)
@@ -338,9 +356,9 @@ flow PlaceOrderFlow {
      * says which one (ORDER_CONFIRMATION, STOCK_UNAVAILABLE, ORDER_CANCELLED).
      */
     end {
-        completed: OrderConfirmationSent
-        stockGone: StockUnavailableNotificationSent
-        orderCancelled: OrderCancelledNotificationSent
+        completed: OrderConfirmationSent { Order: CONFIRMED, Payment: CAPTURED }
+        stockGone: StockUnavailableNotificationSent { Order: none, Payment: none }
+        orderCancelled: OrderCancelledNotificationSent { Order: CANCELLED, Payment: [none, DECLINED, FAILED, RETRY_EXHAUSTED, VOIDED, VOID_FAILED], StockReservation: RELEASED }
         notificationFailed: NotificationDeliveryFailed
     }
 }
