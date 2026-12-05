@@ -117,7 +117,7 @@ domains:
           "orders-checkout":
             id: "orders.checkout.orders-checkout"
             repository: "orders-checkout-api"
-            version: "0.2.0"
+            version: "0.3.0"
             name: "Orders Checkout"
             description: "Owns checkout flow, order lifecycle, and the handoff from purchase intent to confirmed order"
             docs:
