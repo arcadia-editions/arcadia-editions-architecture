@@ -158,7 +158,7 @@ domains:
           "payments-processing":
             id: "payments.payment-processing.payments-processing"
             repository: "payments-processing-api"
-            version: "0.2.2"
+            version: "0.3.0"
             name: "Payments Processing"
             description: "Owns payment authorization, retries, capture, voiding, and provider-facing outcomes"
             docs:
