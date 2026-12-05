@@ -77,7 +77,7 @@ domains:
           "catalog-inventory":
             id: "catalog.inventory-management.catalog-inventory"
             repository: "catalog-inventory-api"
-            version: "0.2.1"
+            version: "0.3.0"
             name: "Catalog Inventory"
             description: "Owns scarce stock reservation, stock release, and inventory position management"
             docs:
