@@ -7,20 +7,20 @@ systems {
     @zdl("../../arcadia-editions-modulith-api/orders-checkout-domain-model.zdl")
     OrdersCheckout {
         service OrdersCheckoutService {
-            commands: startOrderCheckout, confirmOrder, cancelOrder
+            commands: startOrderCheckout, confirmOrder, cancelOrder, expireOrder
         }
     }
     @zdl("../../arcadia-editions-modulith-api/catalog-inventory-domain-model.zdl")
     CatalogInventory {
         service InventoryService for (StockReservation) {
-            commands: reserveStock, confirmStockReservation, releaseStock, expireReservation
+            commands: reserveStock, confirmStockReservation, releaseStock
         }
     }
 
     @zdl("../../arcadia-editions-modulith-api/payments-processing-domain-model.zdl")
     PaymentsProcessing {
         service PaymentsProcessingService {
-            commands: authorizePayment, reauthorizePayment, retryPayment, capturePayment, voidPayment, getPayment
+            commands: authorizePayment, reauthorizePayment, retryPayment, capturePayment, voidPayment
         }
     }
 
@@ -178,19 +178,19 @@ flow PlaceOrderFlow {
     /**
      * Authorization succeeded. We update the order status so the rest of the
      * system knows this order is payment-backed and ready for fulfillment.
-     * An authorization that arrives for a cancelled order, or after the timer
-     * released the stock, is rejected: OrderConfirmationRejected asks payments
-     * to void it.
+     * An authorization that arrives for a cancelled order (the checkout expired
+     * first), or whose stock is no longer held, is rejected: OrderConfirmationRejected
+     * asks payments to void it. A cancelled order is rejected before the stock is touched.
      */
     when PaymentAuthorized do confirmOrder {
         service OrdersCheckout.OrdersCheckoutService
+        @outcome("order-cancelled")
+        on { Order: CANCELLED } emits OrderConfirmationRejected
         call confirmStockReservation
         @outcome("stock-not-held")
         on StockReservationNotHeldResult emits OrderConfirmationRejected
         @outcome(confirmed)
         emits OrderConfirmed
-        @outcome("order-cancelled")
-        emits OrderConfirmationRejected
     }
 
     /**
@@ -282,47 +282,45 @@ flow PlaceOrderFlow {
     }
 
     /**
-     * All payment failure paths converge here. Whether payment was declined,
-     * retries were exhausted, or the authorization was voided (or the void was
-     * refused) — the outcome is the same: stock goes back to the pool.
-     * The type of the event that triggered this step sets the release reason.
-     * No-op, no event, when the stock is already RELEASED (a late authorization
-     * voided after the timer released it): the order is cancelled only once.
+     * Every cancelled order gives its stock back, whatever cancelled it: a payment
+     * failure or the checkout timer. OrderCancelled.reason is the release reason.
+     * OrderCancelled is emitted once per order, so the stock is released once; the
+     * ZDL declares a redelivery on RELEASED as a no-op.
+     * StockReleased is published on purpose; no step of this flow consumes it.
      */
     @compensates(reserveStock)
-    when PaymentDeclined, PaymentRetryExhausted, PaymentVoided, PaymentVoidFailed do releaseStock {
+    when OrderCancelled do releaseStock {
         service CatalogInventory.InventoryService
-        on { StockReservation: RELEASED } noop("already released: the order is cancelled only once")
         emits StockReleased
     }
 
     /**
-     * Releases the RESERVED lines (RESERVATION_EXPIRED) only when no payment started.
-     * No-op, no event, when no line is RESERVED (late fire), or when a Payment
-     * exists: payment owns the end.
-     */
-    @compensates(reserveStock)
-    timer after OrderCreated "10 minutes" do expireReservation {
-        service CatalogInventory.InventoryService
-        on { StockReservation: not RESERVED } noop("late fire: no line is RESERVED")
-        call getPayment returns Payment
-        on { Payment: not none } noop("payment started: payment owns the end")
-        @outcome(expired)
-        emits StockReleased
-    }
-
-    do getPayment {
-        service PaymentsProcessing.PaymentsProcessingService
-    }
-
-    /**
-     * Once stock is released, the order has no inventory backing it and must
-     * be cancelled. OrdersCheckout is the single owner of this transition —
-     * no other part of the system should emit OrderCancelled directly.
-     * No-op, no event, when the order is already CANCELLED.
+     * If the payment has not arrived ten minutes after the order was created,
+     * Orders cancels the order (RESERVATION_EXPIRED), and releaseStock gives the
+     * stock back on OrderCancelled. Orders decides, because Orders also confirms:
+     * an order is either confirmed or expired, never both. No-op, no event, once
+     * the order is CONFIRMED or CANCELLED. A payment authorized after the expiry
+     * is rejected by confirmOrder and voided.
      */
     @compensates(startOrderCheckout)
-    when StockReleased do cancelOrder {
+    timer after OrderCreated "10 minutes" do expireOrder {
+        service OrdersCheckout.OrdersCheckoutService
+        on { Order: not CREATED } noop("the order is confirmed or already cancelled")
+        @outcome(expired)
+        emits OrderCancelled
+    }
+
+    /**
+     * All payment failure paths converge here. Whether payment was declined,
+     * retries were exhausted, or the authorization was voided (or the void was
+     * refused), the order is cancelled; the type of the triggering event sets the
+     * reason, and releaseStock gives the stock back on OrderCancelled. OrdersCheckout
+     * is the single owner of this transition, here and in the checkout timer: no
+     * other part of the system emits OrderCancelled.
+     * No-op, no event, when the order is already CANCELLED (the checkout expired first).
+     */
+    @compensates(startOrderCheckout)
+    when PaymentDeclined, PaymentRetryExhausted, PaymentVoided, PaymentVoidFailed do cancelOrder {
         service OrdersCheckout.OrdersCheckoutService
         on { Order: CANCELLED } noop("already cancelled")
         emits OrderCancelled
