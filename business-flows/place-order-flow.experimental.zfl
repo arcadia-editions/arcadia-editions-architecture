@@ -20,7 +20,7 @@ systems {
     @zdl("../../arcadia-editions-modulith-api/payments-processing-domain-model.zdl")
     PaymentsProcessing {
         service PaymentsProcessingService {
-            commands: authorizePayment, reauthorizePayment, retryPayment, capturePayment, voidPayment, getPaymentStatus
+            commands: authorizePayment, reauthorizePayment, retryPayment, capturePayment, voidPayment, getPayment
         }
     }
 
@@ -292,26 +292,27 @@ flow PlaceOrderFlow {
     @compensates(reserveStock)
     when PaymentDeclined, PaymentRetryExhausted, PaymentVoided, PaymentVoidFailed do releaseStock {
         service CatalogInventory.InventoryService
+        on { StockReservation: RELEASED } noop("already released: the order is cancelled only once")
         emits StockReleased
     }
 
     /**
-     * Releases the RESERVED lines (RESERVATION_EXPIRED) only on NoPaymentResult.
-     * PaymentStartedResult is not handled: the step ends and payment owns the end.
-     * No-op, no event, when no line is RESERVED (late fire).
+     * Releases the RESERVED lines (RESERVATION_EXPIRED) only when no payment started.
+     * No-op, no event, when no line is RESERVED (late fire), or when a Payment
+     * exists: payment owns the end.
      */
     @compensates(reserveStock)
     timer after OrderCreated "10 minutes" do expireReservation {
         service CatalogInventory.InventoryService
-        call getPaymentStatus
+        on { StockReservation: not RESERVED } noop("late fire: no line is RESERVED")
+        call getPayment returns Payment
+        on { Payment: not none } noop("payment started: payment owns the end")
         @outcome(expired)
-        on NoPaymentResult emits StockReleased
+        emits StockReleased
     }
 
-    do getPaymentStatus {
+    do getPayment {
         service PaymentsProcessing.PaymentsProcessingService
-        response NoPaymentResult
-        response PaymentStartedResult
     }
 
     /**
@@ -323,6 +324,7 @@ flow PlaceOrderFlow {
     @compensates(startOrderCheckout)
     when StockReleased do cancelOrder {
         service OrdersCheckout.OrdersCheckoutService
+        on { Order: CANCELLED } noop("already cancelled")
         emits OrderCancelled
     }
 
@@ -334,6 +336,7 @@ flow PlaceOrderFlow {
     @compensates(scheduleFulfillment)
     when OrderCancelled do cancelFulfillment {
         service FulfillmentShipping.FulfillmentShippingService
+        on { Fulfillment: [none, FAILED, CANCELLED] } noop("no fulfillment to stop")
         emits FulfillmentCancelled
     }
 
