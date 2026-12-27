@@ -22,11 +22,10 @@ domains:
   "architecture":
     id: "architecture"
     name: "Architecture"
-    description: "ADRs and architecture documentation for the whole platform"
+    description: "Architecture manifest and documentation for the whole platform"
     repository: "arcadia-editions-architecture"
     docs:
       content: README.md
-      adrs: "adrs/"
 
   "catalog":
     id: "catalog"

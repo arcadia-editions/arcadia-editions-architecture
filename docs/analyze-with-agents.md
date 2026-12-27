@@ -6,6 +6,8 @@ Each section below covers one aspect. It has a clone block that fetches only the
 
 The prompts work with any coding agent (Claude Code, Codex, Copilot, Cursor...) and need no extra skills installed. They are read-only: the agent only reads files and git history; it builds, runs and installs nothing. Run each prompt in a fresh session, from the folder its clone block creates.
 
+The clone blocks check out the tag `website-docs/2026-12`: the original specs, and the code that was built from them. `main` has newer specs, which no code was built from.
+
 Clone blocks are written for bash (Git Bash on Windows). `MSYS_NO_PATHCONV=1` stops Git Bash from rewriting `/paths`; it does nothing elsewhere.
 
 ## Contents
@@ -52,10 +54,10 @@ All six bounded contexts live in one repository, which makes this the easiest pl
 ```bash
 mkdir arcadia-models-modulith && cd arcadia-models-modulith
 for r in arcadia-editions-architecture arcadia-editions-modulith-api; do
-  git clone https://github.com/arcadia-editions/$r.git
+  git clone --branch website-docs/2026-12 https://github.com/arcadia-editions/$r.git
 done
 # technical baseline only, no code
-git clone --filter=blob:none --no-checkout https://github.com/arcadia-editions/arcadia-editions-modulith-service-java.git
+git clone --branch website-docs/2026-12 --filter=blob:none --no-checkout https://github.com/arcadia-editions/arcadia-editions-modulith-service-java.git
 (cd arcadia-editions-modulith-service-java \
   && MSYS_NO_PATHCONV=1 git sparse-checkout set --no-cone /AGENTS.md /docs/zenwave-sdd-overlay.md /zenwave-scripts.zw \
   && git checkout)
@@ -70,7 +72,7 @@ used to build a modular monolith. Your job is to test that claim, not to confirm
 
 Repositories in ./:
 - arcadia-editions-modulith-api: ZDL domain models (one per bounded context) and OpenAPI.
-- orders-domain: business-flows/place-order-flow.zfl (the business flow); arcadia-editions-architecture: zenwave-architecture.yml.
+- arcadia-editions-architecture: business-flows/place-order-flow.zfl (the business flow) and zenwave-architecture.yml.
 - arcadia-editions-modulith-service-java: ONLY AGENTS.md and docs/zenwave-sdd-overlay.md = the technical baseline
   (archetype, stack, conventions). Treat them as technical ADRs. Ignore zenwave-scripts.zw for this prompt.
   The code is intentionally absent.
@@ -139,11 +141,11 @@ mkdir arcadia-models-microservices && cd arcadia-models-microservices
 for r in arcadia-editions-architecture api-contract-commons \
          orders-checkout-api catalog-inventory-api catalog-products-api \
          payments-processing-api fulfillment-shipping-api notifications-consumer-api; do
-  git clone https://github.com/arcadia-editions/$r.git
+  git clone --branch website-docs/2026-12 https://github.com/arcadia-editions/$r.git
 done
 # technical baseline and ADRs only, no code
 for r in orders-checkout catalog-inventory payments-processing fulfillment-shipping notifications-consumer; do
-  git clone --filter=blob:none --no-checkout https://github.com/arcadia-editions/$r-service-java.git
+  git clone --branch website-docs/2026-12 --filter=blob:none --no-checkout https://github.com/arcadia-editions/$r-service-java.git
   (cd $r-service-java \
     && MSYS_NO_PATHCONV=1 git sparse-checkout set --no-cone /AGENTS.md /docs/zenwave-sdd-overlay.md /docs/adr/ /zenwave-scripts.zw \
     && git checkout)
@@ -160,7 +162,7 @@ used to build five Spring Boot microservices talking through Kafka. Your job is 
 Repositories in ./:
 - *-api: per service, domain-model.zdl, asyncapi.yml, asyncapi-client.yml, avro/*.avsc, openapi.yml.
 - api-contract-commons: shared OpenAPI/AsyncAPI sections (servers, headers, security, bindings, traits).
-- orders-domain: business-flows/place-order-flow.zfl; arcadia-editions-architecture: zenwave-architecture.yml.
+- arcadia-editions-architecture: business-flows/place-order-flow.zfl and zenwave-architecture.yml.
 - *-service-java: ONLY AGENTS.md, docs/zenwave-sdd-overlay.md (technical baseline) and docs/adr/ (technical ADRs).
   Ignore zenwave-scripts.zw for this prompt. The code is intentionally absent.
 Note: catalog-products-api has no microservice; it is implemented only in the modulith.
@@ -238,7 +240,7 @@ for r in arcadia-editions-architecture arcadia-editions-modulith-api \
          arcadia-editions-modulith-service-java \
          arcadia-editions-modulith-service-kotlin \
          arcadia-editions-modulith-service-quarkus; do
-  git clone https://github.com/arcadia-editions/$r.git
+  git clone --branch website-docs/2026-12 https://github.com/arcadia-editions/$r.git
 done
 ```
 
@@ -310,7 +312,7 @@ Related: `docs/tasks/`, `docs/proposals/` and `docs/zenwave-sdd-overlay.md` in e
 ```text
 Repositories in ./ hold three implementations of the same domain (Arcadia Editions), built by an orchestrator agent that
 delegated tasks to worker models. The functional specification is the ZDL in arcadia-editions-modulith-api and the ZFL in
-orders-domain/business-flows/place-order-flow.zfl.
+arcadia-editions-architecture/business-flows/place-order-flow.zfl.
 
 The authors claim two things. Test both:
 1. Spec sufficiency: task prompts gave workers only the models plus technical context; no functional knowledge outside the models.
@@ -352,10 +354,10 @@ The Place Order flow as five Spring Boot microservices talking through Kafka wit
 
 ```bash
 mkdir arcadia-microservices && cd arcadia-microservices
-git clone https://github.com/arcadia-editions/arcadia-editions-architecture.git
+git clone --branch website-docs/2026-12 https://github.com/arcadia-editions/arcadia-editions-architecture.git
 for r in orders-checkout catalog-inventory payments-processing fulfillment-shipping notifications-consumer; do
-  git clone https://github.com/arcadia-editions/$r-api.git
-  git clone https://github.com/arcadia-editions/$r-service-java.git
+  git clone --branch website-docs/2026-12 https://github.com/arcadia-editions/$r-api.git
+  git clone --branch website-docs/2026-12 https://github.com/arcadia-editions/$r-service-java.git
 done
 ```
 
@@ -410,7 +412,7 @@ for r in *-service-java; do (cd $r && mvn verify); done
 ```text
 Repositories in ./ hold five microservices of Arcadia Editions, each built by an orchestrator agent that delegated tasks to
 worker models. Each service's functional specification is its *-api repository (ZDL, AsyncAPI, Avro, OpenAPI) and the ZFL in
-orders-domain/business-flows/place-order-flow.zfl. Technical decisions are in each service's docs/adr/.
+arcadia-editions-architecture/business-flows/place-order-flow.zfl. Technical decisions are in each service's docs/adr/.
 
 The authors claim two things. Test both:
 1. Spec sufficiency: task prompts gave workers only the models and contracts plus technical context; no functional knowledge outside them.
@@ -457,7 +459,7 @@ mkdir arcadia-provisioning && cd arcadia-provisioning
 for r in arcadia-editions-architecture api-product-workflows api-contract-commons \
          orders-checkout-api catalog-inventory-api catalog-products-api \
          payments-processing-api fulfillment-shipping-api notifications-consumer-api; do
-  git clone https://github.com/arcadia-editions/$r.git
+  git clone --branch website-docs/2026-12 https://github.com/arcadia-editions/$r.git
 done
 ```
 
