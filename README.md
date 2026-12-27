@@ -1,9 +1,9 @@
 # arcadia-editions-architecture
 
 > [!IMPORTANT]
-> **The application was not built from the new specs.** The original version of this repository, with the flow and the use cases, is the tag `website-docs/2026-12`.
+> **The application was not built from the new specs.** `main` is the current architecture, and `website-docs/2026-12` the original one, with the flow and the use cases that are now in the domain repositories.
 >
-> The implementations were built from the flow at [`baseline/place-order-flow-5`](https://github.com/arcadia-editions/arcadia-editions-architecture/tree/baseline/place-order-flow-5). The new specs are in [orders-domain](https://github.com/arcadia-editions/orders-domain), [catalog-domain](https://github.com/arcadia-editions/catalog-domain) and [fulfillment-domain](https://github.com/arcadia-editions/fulfillment-domain), tag `spec/2026-12`, and in `arcadia-editions-modulith-api` for the modulith. The specs keep evolving, and the code is not rebuilt from them.
+> Which code corresponds to which tag of the specs is in the README of each service.
 
 The architecture world model for Arcadia Editions: the master manifest and architecture decision records.
 
