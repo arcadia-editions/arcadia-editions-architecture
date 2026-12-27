@@ -22,12 +22,8 @@ domains:
   "architecture":
     id: "architecture"
     name: "Architecture"
-    description: "Cross-domain business flows, ADRs, and architecture documentation for the whole platform"
+    description: "ADRs and architecture documentation for the whole platform"
     repository: "arcadia-editions-architecture"
-    artifacts:
-      - type: zfl
-        path: "business-flows/place-order-flow.zfl"
-        version: "0.0.0"
     docs:
       content: README.md
       adrs: "adrs/"
@@ -36,6 +32,7 @@ domains:
     id: "catalog"
     name: "Catalog & Inventory"
     description: "Product catalog, limited editions, inventory and drop management"
+    repository: "catalog-domain"
     subdomains:
       "catalog-management":
         id: "catalog.catalog-management"
@@ -108,6 +105,11 @@ domains:
     id: "orders"
     name: "Orders"
     description: "Commercial order creation, confirmation, and cancellation"
+    repository: "orders-domain"
+    artifacts:
+      - type: zfl
+        path: "business-flows/place-order-flow.zfl"
+        version: "0.0.0"
     subdomains:
       "checkout":
         id: "orders.checkout"
@@ -190,6 +192,7 @@ domains:
     id: "fulfillment"
     name: "Fulfillment"
     description: "Operational handling after order confirmation"
+    repository: "fulfillment-domain"
     subdomains:
       "shipping":
         id: "fulfillment.shipping"
@@ -281,6 +284,9 @@ domains:
             docs:
               content: README.md
             artifacts:
+              - type: zfl
+                path: "business-flows/place-order-flow.zfl"
+                version: "0.0.0"
               - type: zdl
                 path: "catalog-inventory-domain-model.zdl"
                 version: "0.10.3"

@@ -70,7 +70,7 @@ used to build a modular monolith. Your job is to test that claim, not to confirm
 
 Repositories in ./:
 - arcadia-editions-modulith-api: ZDL domain models (one per bounded context) and OpenAPI.
-- arcadia-editions-architecture: business-flows/place-order-flow.zfl (the business flow) and zenwave-architecture.yml.
+- orders-domain: business-flows/place-order-flow.zfl (the business flow); arcadia-editions-architecture: zenwave-architecture.yml.
 - arcadia-editions-modulith-service-java: ONLY AGENTS.md and docs/zenwave-sdd-overlay.md = the technical baseline
   (archetype, stack, conventions). Treat them as technical ADRs. Ignore zenwave-scripts.zw for this prompt.
   The code is intentionally absent.
@@ -160,7 +160,7 @@ used to build five Spring Boot microservices talking through Kafka. Your job is 
 Repositories in ./:
 - *-api: per service, domain-model.zdl, asyncapi.yml, asyncapi-client.yml, avro/*.avsc, openapi.yml.
 - api-contract-commons: shared OpenAPI/AsyncAPI sections (servers, headers, security, bindings, traits).
-- arcadia-editions-architecture: business-flows/place-order-flow.zfl and zenwave-architecture.yml.
+- orders-domain: business-flows/place-order-flow.zfl; arcadia-editions-architecture: zenwave-architecture.yml.
 - *-service-java: ONLY AGENTS.md, docs/zenwave-sdd-overlay.md (technical baseline) and docs/adr/ (technical ADRs).
   Ignore zenwave-scripts.zw for this prompt. The code is intentionally absent.
 Note: catalog-products-api has no microservice; it is implemented only in the modulith.
@@ -310,7 +310,7 @@ Related: `docs/tasks/`, `docs/proposals/` and `docs/zenwave-sdd-overlay.md` in e
 ```text
 Repositories in ./ hold three implementations of the same domain (Arcadia Editions), built by an orchestrator agent that
 delegated tasks to worker models. The functional specification is the ZDL in arcadia-editions-modulith-api and the ZFL in
-arcadia-editions-architecture/business-flows/place-order-flow.zfl.
+orders-domain/business-flows/place-order-flow.zfl.
 
 The authors claim two things. Test both:
 1. Spec sufficiency: task prompts gave workers only the models plus technical context; no functional knowledge outside the models.
@@ -410,7 +410,7 @@ for r in *-service-java; do (cd $r && mvn verify); done
 ```text
 Repositories in ./ hold five microservices of Arcadia Editions, each built by an orchestrator agent that delegated tasks to
 worker models. Each service's functional specification is its *-api repository (ZDL, AsyncAPI, Avro, OpenAPI) and the ZFL in
-arcadia-editions-architecture/business-flows/place-order-flow.zfl. Technical decisions are in each service's docs/adr/.
+orders-domain/business-flows/place-order-flow.zfl. Technical decisions are in each service's docs/adr/.
 
 The authors claim two things. Test both:
 1. Spec sufficiency: task prompts gave workers only the models and contracts plus technical context; no functional knowledge outside them.
